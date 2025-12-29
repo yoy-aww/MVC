@@ -62,7 +62,12 @@
   - Integrate view function calls with DOM diffing and patching
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 
-- [ ] 6. Create counter example application
+- [x] 6. Create counter example application
+
+
+
+
+
   - Build simple counter with increment/decrement buttons
   - Demonstrate basic state management and event handling
   - Show proper use of `h`, `text`, and event handlers

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual DOM Counter Example</title>
+    <style>
+        /* Basic styling for the counter application */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            line-height: 1.6;
+        }
+
+        .counter-app {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .counter-app h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+
+        .counter-display {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .counter-display h2 {
+            font-size: 2em;
+            color: #333;
+            margin: 0;
+        }
+
+        .count-value {
+            color: #007bff;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .counter-controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            min-width: 120px;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-increment {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .btn-increment:hover {
+            background-color: #218838;
+        }
+
+        .btn-decrement {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .btn-decrement:hover {
+            background-color: #c82333;
+        }
+
+        .btn-reset {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background-color: #5a6268;
+        }
+
+        .counter-info {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 6px;
+            border-left: 4px solid #007bff;
+        }
+
+        .counter-info p {
+            margin: 10px 0;
+            color: #666;
+        }
+
+        /* Responsive design for smaller screens */
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            
+            .counter-app {
+                padding: 20px;
+            }
+            
+            .counter-controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+
+        /* Animation for count changes */
+        .count-value {
+            transition: all 0.2s ease;
+        }
+
+        /* Loading state styling */
+        .loading {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <!-- Root element where the Virtual DOM application will be mounted -->
+    <div id="counter-root">
+        <!-- Loading message shown before the app initializes -->
+        <div class="loading">
+            <p>Loading Virtual DOM Counter Application...</p>
+        </div>
+    </div>
+
+    <!-- Load the Virtual DOM library -->
+    <script src="virtual-dom.js"></script>
+    
+    <!-- Load and start the counter application -->
+    <script src="counter-example.js"></script>
+
+    <!-- Additional script for demonstration and debugging -->
+    <script>
+        // Add some debugging and demonstration features
+        document.addEventListener('DOMContentLoaded', function() {
+            // Log when the application is ready
+            console.log('Counter example page loaded');
+            
+            // Add keyboard shortcuts for accessibility
+            document.addEventListener('keydown', function(event) {
+                // Only handle shortcuts if we have the counter app available
+                if (window.CounterApp && window.CounterApp.startCounterApp) {
+                    switch(event.key) {
+                        case 'ArrowUp':
+                        case '+':
+                            // Simulate increment button click
+                            event.preventDefault();
+                            const incrementBtn = document.querySelector('.btn-increment');
+                            if (incrementBtn) incrementBtn.click();
+                            break;
+                            
+                        case 'ArrowDown':
+                        case '-':
+                            // Simulate decrement button click
+                            event.preventDefault();
+                            const decrementBtn = document.querySelector('.btn-decrement');
+                            if (decrementBtn) decrementBtn.click();
+                            break;
+                            
+                        case 'r':
+                        case 'R':
+                            // Simulate reset button click
+                            if (event.ctrlKey || event.metaKey) {
+                                event.preventDefault();
+                                const resetBtn = document.querySelector('.btn-reset');
+                                if (resetBtn) resetBtn.click();
+                            }
+                            break;
+                    }
+                }
+            });
+            
+            // Add instructions for keyboard shortcuts
+            const infoSection = document.querySelector('.counter-info');
+            if (infoSection) {
+                setTimeout(() => {
+                    const keyboardInfo = document.createElement('p');
+                    keyboardInfo.innerHTML = '<strong>Keyboard shortcuts:</strong> ↑/+ to increment, ↓/- to decrement, Ctrl+R to reset';
+                    keyboardInfo.style.fontSize = '0.9em';
+                    keyboardInfo.style.marginTop = '15px';
+                    keyboardInfo.style.fontStyle = 'italic';
+                    infoSection.appendChild(keyboardInfo);
+                }, 1000);
+            }
+        });
+    </script>
+</body>
+</html>
