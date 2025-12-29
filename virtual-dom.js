@@ -197,9 +197,208 @@ function diffProperties(oldProperties = {}, newProperties = {}) {
   return { add, remove };
 }
 
+/**
+ * Determines if a property should be set as an attribute or DOM property
+ * @param {string} prop - The property name
+ * @returns {boolean} True if should be set as attribute, false for DOM property
+ */
+function isAttribute(prop) {
+  // Properties that should always be set as attributes
+  const attributes = new Set([
+    'id', 'class', 'className', 'style', 'title', 'lang', 'dir',
+    'tabindex', 'role', 'aria-label', 'aria-hidden', 'aria-expanded',
+    'data-', 'href', 'src', 'alt', 'type', 'name', 'placeholder',
+    'disabled', 'readonly', 'required', 'multiple', 'selected',
+    'checked', 'hidden', 'open', 'defer', 'async', 'autoplay',
+    'controls', 'loop', 'muted', 'preload', 'crossorigin'
+  ]);
+
+  // Check for data- and aria- attributes
+  if (prop.startsWith('data-') || prop.startsWith('aria-')) {
+    return true;
+  }
+
+  // Check if it's in our attributes set
+  return attributes.has(prop);
+}
+
+/**
+ * Sets a property on a DOM element, choosing between attribute and property setting
+ * @param {string} prop - The property name
+ * @param {*} value - The property value
+ * @param {Element} element - The DOM element to set the property on
+ */
+function setProperty(prop, value, element) {
+  // Handle special case for className
+  if (prop === 'className') {
+    element.className = value || '';
+    return;
+  }
+
+  // Handle boolean attributes
+  if (typeof value === 'boolean') {
+    if (value) {
+      element.setAttribute(prop, '');
+    } else {
+      element.removeAttribute(prop);
+    }
+    return;
+  }
+
+  // Handle null/undefined values by removing the property/attribute
+  if (value == null) {
+    element.removeAttribute(prop);
+    if (prop in element) {
+      try {
+        element[prop] = '';
+      } catch (e) {
+        // Some properties are read-only, ignore errors
+      }
+    }
+    return;
+  }
+
+  // Decide whether to use attribute or property
+  if (isAttribute(prop)) {
+    element.setAttribute(prop, String(value));
+  } else {
+    try {
+      element[prop] = value;
+    } catch (e) {
+      // Fallback to attribute if property setting fails
+      element.setAttribute(prop, String(value));
+    }
+  }
+}
+
+/**
+ * Extracts event name from a property key (e.g., 'onClick' -> 'click')
+ * @param {string} property - The property name to check
+ * @returns {string|null} The event name if it's an event handler, null otherwise
+ */
+function getEventName(property) {
+  // Check if property starts with 'on' and has at least one more character
+  if (property.length > 2 && property.startsWith('on')) {
+    // Extract event name and convert to lowercase
+    return property.slice(2).toLowerCase();
+  }
+  return null;
+}
+
+/**
+ * Sets up event listeners on a DOM element using event delegation
+ * @param {Element} element - The DOM element to set up listeners on
+ * @param {object} properties - Properties object containing event handlers
+ * @param {function} enqueue - Function to enqueue messages from event handlers
+ */
+function setEventListeners(element, properties, enqueue) {
+  // Store event handlers on the element for later reference
+  if (!element._eventHandlers) {
+    element._eventHandlers = {};
+  }
+
+  // Process each property to find event handlers
+  for (const prop in properties) {
+    const eventName = getEventName(prop);
+    if (eventName && typeof properties[prop] === 'function') {
+      const handler = properties[prop];
+      
+      // Store the handler reference
+      element._eventHandlers[eventName] = handler;
+      
+      // Set up event listener if not already present
+      if (!element._listeners) {
+        element._listeners = new Set();
+      }
+      
+      if (!element._listeners.has(eventName)) {
+        element.addEventListener(eventName, listener);
+        element._listeners.add(eventName);
+      }
+    }
+  }
+}
+
+/**
+ * Global event listener function that delegates to the appropriate handler
+ * @param {Event} event - The DOM event object
+ */
+function listener(event) {
+  const element = event.currentTarget;
+  const eventName = event.type;
+  
+  // Find the handler for this event
+  if (element._eventHandlers && element._eventHandlers[eventName]) {
+    const handler = element._eventHandlers[eventName];
+    
+    try {
+      // Call the handler with event and enqueue function
+      const result = handler(event, element._enqueue);
+      
+      // If handler returns a non-undefined value, treat it as a message to enqueue
+      if (result !== undefined && element._enqueue) {
+        element._enqueue(result);
+      }
+    } catch (error) {
+      console.error('Error in event handler:', error);
+    }
+  }
+}
+
+/**
+ * Cleans up event listeners and handlers from a DOM element
+ * @param {Element} element - The DOM element to clean up
+ */
+function cleanupEventListeners(element) {
+  if (element._listeners) {
+    // Remove all event listeners
+    element._listeners.forEach(eventName => {
+      element.removeEventListener(eventName, listener);
+    });
+    element._listeners.clear();
+  }
+  
+  // Clear handler references
+  if (element._eventHandlers) {
+    element._eventHandlers = {};
+  }
+  
+  // Clear enqueue reference
+  delete element._enqueue;
+}
+
+/**
+ * Sets all properties on a DOM element, including event listeners
+ * @param {Element} element - The DOM element to set properties on
+ * @param {object} properties - Properties object
+ * @param {function} enqueue - Function to enqueue messages
+ */
+function setProperties(element, properties, enqueue) {
+  // Store enqueue function on element for event handlers
+  element._enqueue = enqueue;
+  
+  // Set up event listeners first
+  setEventListeners(element, properties, enqueue);
+  
+  // Set regular properties and attributes
+  for (const prop in properties) {
+    const eventName = getEventName(prop);
+    // Skip event handlers as they're handled by setEventListeners
+    if (!eventName) {
+      setProperty(prop, properties[prop], element);
+    }
+  }
+}
+
 // Export functions for use in other modules or browser
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { h, text, isValidVirtualNode, diff, diffList, diffProperties };
+  module.exports = { 
+    h, text, isValidVirtualNode, diff, diffList, diffProperties,
+    isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners
+  };
 } else if (typeof window !== 'undefined') {
-  window.VirtualDOM = { h, text, isValidVirtualNode, diff, diffList, diffProperties };
+  window.VirtualDOM = { 
+    h, text, isValidVirtualNode, diff, diffList, diffProperties,
+    isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners
+  };
 }
