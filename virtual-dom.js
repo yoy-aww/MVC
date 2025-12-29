@@ -390,15 +390,185 @@ function setProperties(element, properties, enqueue) {
   }
 }
 
+/**
+ * Creates a new DOM element from a virtual node
+ * @param {object} node - Virtual node to create DOM element from
+ * @param {function} enqueue - Function to enqueue messages from event handlers
+ * @returns {Element|Text} The created DOM element or text node
+ */
+function create(node, enqueue) {
+  // Handle text nodes
+  if (node.text !== undefined) {
+    return document.createTextNode(node.text);
+  }
+
+  // Handle element nodes
+  if (node.tag) {
+    const element = document.createElement(node.tag);
+    
+    // Set properties and event listeners
+    if (node.properties && Object.keys(node.properties).length > 0) {
+      setProperties(element, node.properties, enqueue);
+    }
+    
+    // Create and append child elements
+    if (node.children && node.children.length > 0) {
+      node.children.forEach(child => {
+        const childElement = create(child, enqueue);
+        element.appendChild(childElement);
+      });
+    }
+    
+    return element;
+  }
+
+  throw new Error('Invalid virtual node: must have either text or tag property');
+}
+
+/**
+ * Modifies an existing DOM element based on a diff object
+ * @param {Element} element - The DOM element to modify
+ * @param {object} diff - The diff object describing changes
+ * @param {function} enqueue - Function to enqueue messages from event handlers
+ */
+function modify(element, diff, enqueue) {
+  // Handle property changes
+  if (diff.properties) {
+    // Remove properties
+    if (diff.properties.remove && diff.properties.remove.length > 0) {
+      diff.properties.remove.forEach(prop => {
+        const eventName = getEventName(prop);
+        if (eventName) {
+          // Remove event handler
+          if (element._eventHandlers && element._eventHandlers[eventName]) {
+            delete element._eventHandlers[eventName];
+          }
+          if (element._listeners && element._listeners.has(eventName)) {
+            element.removeEventListener(eventName, listener);
+            element._listeners.delete(eventName);
+          }
+        } else {
+          // Remove regular property/attribute
+          element.removeAttribute(prop);
+          if (prop in element) {
+            try {
+              element[prop] = '';
+            } catch (e) {
+              // Some properties are read-only, ignore errors
+            }
+          }
+        }
+      });
+    }
+
+    // Add/update properties
+    if (diff.properties.add && Object.keys(diff.properties.add).length > 0) {
+      setProperties(element, diff.properties.add, enqueue);
+    }
+  }
+
+  // Handle child changes
+  if (diff.children && diff.children.length > 0) {
+    diff.children.forEach((childDiff, index) => {
+      apply(element.childNodes[index], [childDiff], enqueue);
+    });
+  }
+}
+
+/**
+ * Applies an array of diff operations to a DOM element
+ * @param {Element|Text} element - The DOM element to apply diffs to
+ * @param {array} diffs - Array of diff objects to apply
+ * @param {function} enqueue - Function to enqueue messages from event handlers
+ */
+function apply(element, diffs, enqueue) {
+  if (!Array.isArray(diffs)) {
+    diffs = [diffs];
+  }
+
+  diffs.forEach((diff, index) => {
+    const parent = element ? element.parentNode : null;
+    
+    switch (diff.type) {
+      case 'noop':
+        // No operation needed
+        break;
+
+      case 'create':
+        // Create new element and insert it
+        if (parent) {
+          const newElement = create(diff.node, enqueue);
+          if (element) {
+            parent.insertBefore(newElement, element);
+          } else {
+            parent.appendChild(newElement);
+          }
+        }
+        break;
+
+      case 'remove':
+        // Remove element and clean up
+        if (element && parent) {
+          // Clean up event listeners recursively
+          cleanupElementTree(element);
+          parent.removeChild(element);
+        }
+        break;
+
+      case 'replace':
+        // Replace element with new one
+        if (parent) {
+          const newElement = create(diff.node, enqueue);
+          if (element) {
+            // Clean up old element
+            cleanupElementTree(element);
+            parent.replaceChild(newElement, element);
+          } else {
+            parent.appendChild(newElement);
+          }
+        }
+        break;
+
+      case 'modify':
+        // Modify existing element
+        if (element && element.nodeType === Node.ELEMENT_NODE) {
+          modify(element, diff, enqueue);
+        }
+        break;
+
+      default:
+        console.warn('Unknown diff type:', diff.type);
+    }
+  });
+}
+
+/**
+ * Recursively cleans up event listeners for an element and all its children
+ * @param {Element} element - The DOM element to clean up
+ */
+function cleanupElementTree(element) {
+  if (element.nodeType === Node.ELEMENT_NODE) {
+    // Clean up this element
+    cleanupEventListeners(element);
+    
+    // Recursively clean up children
+    Array.from(element.children).forEach(child => {
+      cleanupElementTree(child);
+    });
+  }
+}
+
 // Export functions for use in other modules or browser
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { 
     h, text, isValidVirtualNode, diff, diffList, diffProperties,
-    isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners
+    isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners,
+    create, modify, apply, cleanupElementTree
   };
 } else if (typeof window !== 'undefined') {
   window.VirtualDOM = { 
     h, text, isValidVirtualNode, diff, diffList, diffProperties,
-    isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners
+    isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners,
+    create, modify, apply, cleanupElementTree
   };
 }

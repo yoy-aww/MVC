@@ -37,7 +37,12 @@
   - Add `setEventListeners(element, properties, enqueue)` function
   - _Requirements: 3.6, 4.1, 4.2, 4.3_
 
-- [ ] 4. Implement DOM patching and application system
+- [x] 4. Implement DOM patching and application system
+
+
+
+
+
   - Create `apply(element, diffs, enqueue)` function to process diff arrays
   - Implement `create(node, enqueue)` to build new DOM elements
   - Implement `modify(element, diff, enqueue)` to update existing elements
