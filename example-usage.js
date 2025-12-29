@@ -1,9 +1,9 @@
 /**
  * Example usage of the Virtual DOM library
- * Demonstrates how to create virtual DOM structures
+ * Demonstrates how to create virtual DOM structures and applications
  */
 
-const { h, text } = require('./virtual-dom.js');
+const { h, text, init } = require('./virtual-dom.js');
 
 console.log('Virtual DOM Library Usage Examples\n');
 
@@ -50,3 +50,39 @@ const app = h('div', { className: 'app' }, [
   ])
 ]);
 console.log(JSON.stringify(app, null, 2));
+
+// Example 4: State management application structure
+console.log('\nExample 4: State management application structure');
+console.log('// Counter application example:');
+console.log(`
+const initialState = { count: 0 };
+
+function update(state, message, enqueue) {
+  switch (message.type) {
+    case 'INCREMENT':
+      return { ...state, count: state.count + 1 };
+    case 'DECREMENT':
+      return { ...state, count: state.count - 1 };
+    default:
+      return state;
+  }
+}
+
+function view(state, enqueue) {
+  return h('div', {}, [
+    h('h1', {}, [text(\`Count: \${state.count}\`)]),
+    h('button', { 
+      onClick: () => ({ type: 'INCREMENT' })
+    }, [text('+')]),
+    h('button', { 
+      onClick: () => ({ type: 'DECREMENT' })
+    }, [text('-')])
+  ]);
+}
+
+// Initialize the application (browser only)
+// const enqueue = init(initialState, update, view, document.getElementById('app'));
+`);
+
+console.log('Note: The init() function requires a browser environment with DOM and requestAnimationFrame.');
+console.log('See test-state-management.html for working examples.');

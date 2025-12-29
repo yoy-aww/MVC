@@ -558,17 +558,149 @@ function cleanupElementTree(element) {
   }
 }
 
+/**
+ * State Management and Application Lifecycle
+ */
+
+/**
+ * Initializes a virtual DOM application with state management
+ * @param {*} initialState - The initial application state
+ * @param {function} update - Function that takes (state, message, enqueue) and returns new state
+ * @param {function} view - Function that takes (state, enqueue) and returns virtual DOM
+ * @param {Element} rootElement - The DOM element to render the application into
+ * @returns {function} enqueue function for dispatching messages
+ */
+function init(initialState, update, view, rootElement) {
+  // Validate parameters
+  if (typeof update !== 'function') {
+    throw new Error('Update function is required');
+  }
+  if (typeof view !== 'function') {
+    throw new Error('View function is required');
+  }
+  if (!rootElement || !rootElement.nodeType) {
+    throw new Error('Root element must be a valid DOM element');
+  }
+
+  // Application state
+  let currentState = initialState;
+  let currentVDOM = null;
+  let messageQueue = [];
+  let isProcessing = false;
+  let renderScheduled = false;
+
+  /**
+   * Enqueues a message to be processed in the next update cycle
+   * @param {*} message - The message to enqueue
+   */
+  function enqueue(message) {
+    messageQueue.push(message);
+    
+    // Schedule processing if not already scheduled
+    if (!isProcessing && !renderScheduled) {
+      renderScheduled = true;
+      requestAnimationFrame(processMessages);
+    }
+  }
+
+  /**
+   * Processes all queued messages and triggers re-render
+   */
+  function processMessages() {
+    renderScheduled = false;
+    
+    if (messageQueue.length === 0) {
+      return;
+    }
+
+    isProcessing = true;
+    
+    try {
+      // Process all messages in sequence
+      while (messageQueue.length > 0) {
+        const message = messageQueue.shift();
+        
+        try {
+          // Call update function with current state and message
+          const newState = update(currentState, message, enqueue);
+          
+          // Update current state if a new state was returned
+          if (newState !== undefined) {
+            currentState = newState;
+          }
+        } catch (error) {
+          console.error('Error in update function:', error);
+        }
+      }
+      
+      // Render after processing all messages
+      render();
+      
+    } finally {
+      isProcessing = false;
+      
+      // If new messages were enqueued during processing, schedule another cycle
+      if (messageQueue.length > 0) {
+        renderScheduled = true;
+        requestAnimationFrame(processMessages);
+      }
+    }
+  }
+
+  /**
+   * Renders the current state to the DOM
+   */
+  function render() {
+    try {
+      // Call view function to get new virtual DOM
+      const newVDOM = view(currentState, enqueue);
+      
+      // Validate that view function returned a virtual node
+      if (!isValidVirtualNode(newVDOM)) {
+        throw new Error('View function must return a valid virtual node');
+      }
+      
+      // Perform initial render or update
+      if (currentVDOM === null) {
+        // Initial render - create and append to root
+        const element = create(newVDOM, enqueue);
+        rootElement.appendChild(element);
+      } else {
+        // Update render - diff and patch
+        const diffs = diff(currentVDOM, newVDOM);
+        
+        // Apply diffs to the first child of root element (our app root)
+        if (rootElement.firstChild) {
+          apply(rootElement.firstChild, [diffs], enqueue);
+        }
+      }
+      
+      // Update current virtual DOM
+      currentVDOM = newVDOM;
+      
+    } catch (error) {
+      console.error('Error in render function:', error);
+    }
+  }
+
+  // Perform initial render
+  render();
+  
+  // Return enqueue function for external use
+  return enqueue;
+}
+
 // Export functions for use in other modules or browser
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { 
     h, text, isValidVirtualNode, diff, diffList, diffProperties,
     isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners,
-    create, modify, apply, cleanupElementTree
+    create, modify, apply, cleanupElementTree, init
   };
 } else if (typeof window !== 'undefined') {
   window.VirtualDOM = { 
     h, text, isValidVirtualNode, diff, diffList, diffProperties,
     isAttribute, setProperty, getEventName, setEventListeners, listener, setProperties, cleanupEventListeners,
-    create, modify, apply, cleanupElementTree
+    create, modify, apply, cleanupElementTree, init
   };
 }

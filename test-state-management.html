@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+  <title>State Management Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    .test-section {
+      margin: 20px 0;
+      padding: 15px;
+      border: 1px solid #ccc;
+    }
+
+    .success {
+      color: green;
+    }
+
+    .error {
+      color: red;
+    }
+
+    button {
+      margin: 5px;
+      padding: 5px 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Virtual DOM State Management Test</h1>
+
+  <div class="test-section">
+    <h2>Test Results</h2>
+    <div id="test-results"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>Counter App Test</h2>
+    <div id="counter-app"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>Message Queue Test</h2>
+    <div id="message-queue-app"></div>
+    <button onclick="testMessageQueue()">Test Message Queue</button>
+  </div>
+
+  <script src="virtual-dom.js"></script>
+  <script>
+    const { h, text, init } = window.VirtualDOM;
+
+    function logResult(message, isSuccess = true) {
+      const resultsDiv = document.getElementById('test-results');
+      const p = document.createElement('p');
+      p.className = isSuccess ? 'success' : 'error';
+      p.textContent = (isSuccess ? '✓ ' : '✗ ') + message;
+      resultsDiv.appendChild(p);
+    }
+
+    // Test 1: Parameter validation
+    function testParameterValidation() {
+      const testRoot = document.createElement('div');
+      const validUpdate = () => { };
+      const validView = () => h('div', {}, []);
+
+      try {
+        init({}, null, validView, testRoot);
+        logResult('Update function validation failed', false);
+      } catch (e) {
+        logResult('Update function validation passed');
+      }
+
+      try {
+        init({}, validUpdate, null, testRoot);
+        logResult('View function validation failed', false);
+      } catch (e) {
+        logResult('View function validation passed');
+      }
+
+      try {
+        init({}, validUpdate, validView, null);
+        logResult('Root element validation failed', false);
+      } catch (e) {
+        logResult('Root element validation passed');
+      }
+    }
+
+    // Test 2: Counter application
+    function testCounterApp() {
+      const counterRoot = document.getElementById('counter-app');
+
+      const initialState = { count: 0 };
+
+      function update(state, message, enqueue) {
+        switch (message.type) {
+          case 'INCREMENT':
+            return { ...state, count: state.count + 1 };
+          case 'DECREMENT':
+            return { ...state, count: state.count - 1 };
+          case 'RESET':
+            return { ...state, count: 0 };
+          default:
+            return state;
+        }
+      }
+
+      function view(state, enqueue) {
+        return h('div', {}, [
+          h('h3', {}, [text(`Count: ${state.count}`)]),
+          h('button', {
+            onClick: () => ({ type: 'INCREMENT' })
+          }, [text('+')]),
+          h('button', {
+            onClick: () => ({ type: 'DECREMENT' })
+          }, [text('-')]),
+          h('button', {
+            onClick: () => ({ type: 'RESET' })
+          }, [text('Reset')])
+        ]);
+      }
+
+      try {
+        const enqueue = init(initialState, update, view, counterRoot);
+        logResult('Counter app initialized successfully');
+
+        // Test programmatic message dispatch
+        setTimeout(() => {
+          enqueue({ type: 'INCREMENT' });
+          enqueue({ type: 'INCREMENT' });
+          logResult('Programmatic message dispatch test completed');
+        }, 100);
+
+      } catch (e) {
+        logResult('Counter app initialization failed: ' + e.message, false);
+      }
+    }
+
+    // Test 3: Message queue processing
+    function testMessageQueue() {
+      const messageRoot = document.getElementById('message-queue-app');
+      messageRoot.innerHTML = ''; // Clear previous test
+
+      let updateCallCount = 0;
+      let renderCallCount = 0;
+      const messages = [];
+
+      function update(state, message, enqueue) {
+        updateCallCount++;
+        messages.push(`Update #${updateCallCount}: ${message.type} (${message.value || 'no value'})`);
+
+        if (message.type === 'CHAIN' && message.value < 3) {
+          // Test enqueueing from within update
+          enqueue({ type: 'CHAINED', value: message.value + 1 });
+        }
+
+        return {
+          ...state,
+          value: message.value || state.value,
+          updateCount: updateCallCount,
+          messages: [...messages]
+        };
+      }
+
+      function view(state, enqueue) {
+        renderCallCount++;
+
+        return h('div', {}, [
+          h('h4', {}, [text(`Render #${renderCallCount}`)]),
+          h('p', {}, [text(`Value: ${state.value}, Updates: ${state.updateCount}`)]),
+          h('div', {}, [
+            h('h5', {}, [text('Message Log:')]),
+            ...state.messages.map(msg => h('div', {}, [text(msg)]))
+          ])
+        ]);
+      }
+
+      try {
+        const enqueue = init({ value: 0, updateCount: 0, messages: [] }, update, view, messageRoot);
+
+        // Test rapid message enqueueing
+        enqueue({ type: 'TEST', value: 1 });
+        enqueue({ type: 'TEST', value: 2 });
+        enqueue({ type: 'CHAIN', value: 1 }); // This will trigger chained messages
+
+        setTimeout(() => {
+          logResult(`Message queue test completed. Updates: ${updateCallCount}, Renders: ${renderCallCount}`);
+        }, 200);
+
+      } catch (e) {
+        logResult('Message queue test failed: ' + e.message, false);
+      }
+    }
+
+    // Run tests when page loads
+    window.addEventListener('load', () => {
+      logResult('Starting state management tests...');
+      testParameterValidation();
+      testCounterApp();
+    });
+  </script>
+</body>
+
+</html>
